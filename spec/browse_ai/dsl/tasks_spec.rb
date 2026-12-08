@@ -1,53 +1,62 @@
 require 'spec_helper'
 
 describe BrowseAi::DSL::Tasks do
-  def robot_id
-    VCR.use_cassette('get_robots') do
-      robots = BrowseAi.client.get_robots
-      robots.first['id']
-    end
-  end
+  let(:robot_id) { ApiHelpers::ROBOT_ID }
 
   # POST /robots/{robotId}/tasks
   describe '#run_robot' do
     let(:payload) do
       {
         'inputParameters' => {
-          'originUrl' => 'Test',
+          'originUrl' => 'Test'
         }
-      }.to_json
+      }
     end
 
     it 'creates a task and runs it' do
-      VCR.use_cassette('run_robot') do
-        task = BrowseAi.client.run_robot(robot_id:, payload:)
-        expect(task).to be_a(Task)
-      end
+      stub = stub_api(:post, "robots/#{robot_id}/tasks/",
+                      request_body: payload,
+                      body: { 'statusCode' => 200, 'messageCode' => 'success',
+                              'result' => task_attributes(status: 'in-progress') })
+
+      task = BrowseAi.client.run_robot(robot_id:, payload:)
+
+      expect(stub).to have_been_requested
+      expect(task).to be_a(BrowseAi::Resources::Task)
+      expect(task['id']).to eq(ApiHelpers::TASK_ID)
+      expect(task['status']).to eq('in-progress')
     end
   end
 
   # GET robots/{robotId}/tasks
   describe '#get_tasks' do
     it 'returns an array of tasks' do
-      VCR.use_cassette('get_tasks') do
-        tasks = BrowseAi.client.get_tasks(robot_id:)
-        expect(tasks).to be_a(Array)
-        expect(tasks.first).to be_a(Task)
-      end
+      stub = stub_api(:get, "robots/#{robot_id}/tasks/", body: {
+                        'statusCode' => 200, 'messageCode' => 'success',
+                        'tasks' => { 'totalCount' => 1, 'pageNumber' => 1, 'hasMore' => false,
+                                     'items' => [task_attributes] }
+                      })
+
+      tasks = BrowseAi.client.get_tasks(robot_id:)
+
+      expect(stub).to have_been_requested
+      expect(tasks).to be_a(Array)
+      expect(tasks.first).to be_a(BrowseAi::Resources::Task)
+      expect(tasks.first['id']).to eq(ApiHelpers::TASK_ID)
     end
   end
 
   # GET robots/{robotId}/tasks/{id}
   describe '#get_task' do
     it 'returns an task' do
-      id = VCR.use_cassette('get_tasks') do
-        tasks = BrowseAi.client.get_tasks(robot_id:)
-        tasks.first['id']
-      end
+      stub = stub_api(:get, "robots/#{robot_id}/tasks/#{ApiHelpers::TASK_ID}",
+                      body: { 'statusCode' => 200, 'messageCode' => 'success', 'task' => task_attributes })
 
-      VCR.use_cassette('get_task') do
-        expect(BrowseAi.client.get_task(robot_id:, id:)).to be_a(Task)
-      end
+      task = BrowseAi.client.get_task(robot_id:, id: ApiHelpers::TASK_ID)
+
+      expect(stub).to have_been_requested
+      expect(task).to be_a(BrowseAi::Resources::Task)
+      expect(task['capturedTexts']).to eq('Title' => 'Example product')
     end
   end
 end

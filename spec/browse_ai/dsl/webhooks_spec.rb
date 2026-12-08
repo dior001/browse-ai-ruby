@@ -1,21 +1,22 @@
 require 'spec_helper'
 
 describe BrowseAi::DSL::Webhooks do
-  def robot_id
-    VCR.use_cassette('get_robots') do
-      robots = BrowseAi.client.get_robots
-      robots.first['id']
-    end
-  end
+  let(:robot_id) { ApiHelpers::ROBOT_ID }
 
   # GET /webhooks
   describe '#get_webhooks' do
     it 'returns an array of webhooks' do
-      VCR.use_cassette('get_webhooks') do
-        webhooks = BrowseAi.client.get_webhooks(robot_id:)
-        expect(webhooks).to be_a(Array)
-        expect(webhooks.first).to be_a(Webhook)
-      end
+      stub = stub_api(:get, "robots/#{robot_id}/webhooks/", body: {
+                        'statusCode' => 200, 'messageCode' => 'success',
+                        'webhooks' => { 'totalCount' => 1, 'items' => [webhook_attributes] }
+                      })
+
+      webhooks = BrowseAi.client.get_webhooks(robot_id:)
+
+      expect(stub).to have_been_requested
+      expect(webhooks).to be_a(Array)
+      expect(webhooks.first).to be_a(BrowseAi::Resources::Webhook)
+      expect(webhooks.first['hookUrl']).to eq('https://hooks.example.com/browse-ai')
     end
   end
 end
